@@ -8,9 +8,9 @@ Use C++23 for Blackout and its native mods.
 | Class, struct, enum | PascalCase | `ModAPI`, `HUDRenderer` |
 | Free function, including exported functions and anonymous-namespace helpers | PascalCase | `BlackoutLoad`, `FindSymbol` |
 | Member function, including static member functions | camelCase | `registerHook`, `getUUID` |
-| Public data member, including a function-pointer field | PascalCase | `ImageSHA1`, `RegisterHook` |
+| Public data member, including static members and function-pointer fields | PascalCase | `ImageSHA1`, `RegisterHook` |
 | Non-public instance data | `m_` followed by PascalCase | `m_ModID` |
-| Static storage variables | `s_` followed by PascalCase | `s_ActiveHUD` |
+| Non-public static members and internal variables with static storage | `s_` followed by PascalCase | `s_ActiveHUD` |
 
 Expose callable SDK operations as camelCase member functions. Keep the underlying public ABI callback fields PascalCase. Call the member functions from mod and host code.
 
@@ -27,6 +27,6 @@ Publish SDK headers under `<blackout/*.hpp>`, for example `<blackout/ModAPI.hpp>
 
 ## Game memory layouts
 
-Model game state with named types. Put verified guest globals on their owning type, for example `Game::s_CurrentDifficulty`. Represent object fields with fixed-width members, guest pointers and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.
+Model game state with named types. Put verified guest globals on their owning type, for example `Game::CurrentDifficulty` for a public field. Represent object fields with fixed-width members, guest pointers and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.
 
 Where original symbols are missing, use a descriptive name supported by observed behavior. Leave unknown regions as padding. Record the executable revision or evidence for inferred layouts, and check field offsets and structure sizes at compile time where known.
