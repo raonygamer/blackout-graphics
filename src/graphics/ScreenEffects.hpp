@@ -126,7 +126,9 @@ float4 screen_effects(float4 pos : SV_Position) : SV_Target {
     surface = surface && all(isfinite(p)) && all(isfinite(n));
     float3 value = original.rgb;
     if (surface) {
-        [loop] for(uint light=0;light<uint(local_settings.x);++light) {
+        // The constant buffer holds eight lights. A statically bounded loop also compiles on legacy FXC.
+        [unroll] for(uint light=0;light<8;++light) {
+            if(light>=uint(local_settings.x)) break;
             float3 delta=local_position[light].xyz-p;
             float radius=local_position[light].w,distance2=dot(delta,delta);
             if(distance2>=radius*radius) continue;
