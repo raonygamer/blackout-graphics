@@ -1,9 +1,9 @@
-#include "Features.hpp"
+#include "FSR.hpp"
 #include <blackout/ModAPI.hpp>
-#include "d3d/fsr.h"
+#include "d3d/FSRUpscaler.hpp"
 namespace {
-constexpr gpu::FsrProvider s_Provider{[]() -> gpu::UpscalePass* { return new gpu::FsrUpscaler; }};
+constexpr gpu::FSRProvider s_Provider{[]() -> gpu::UpscalePass* { return new gpu::FSRUpscaler; }};
 }
-bool RegisterFSR(const blackout::ModAPI* api, const char*) {
-    return api->publishService("graphics.upscaling.1", &s_Provider);
+bool graphics::FSR::publish(const blackout::ModAPI& api, const char*) {
+    return api.publishService("graphics.upscaling.1", &s_Provider);
 }

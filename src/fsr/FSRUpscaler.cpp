@@ -1,4 +1,4 @@
-#include "d3d/fsr.h"
+#include "d3d/FSRUpscaler.hpp"
 #ifdef BLACK_ENABLE_FSR
 #include <windows.h>
 #include <d3dcompiler.h>
@@ -11,15 +11,15 @@
 #include <cmath>
 
 namespace gpu {
-struct FsrUpscaler::Impl {
-    HMODULE dll = nullptr;
-    Microsoft::WRL::ComPtr<ID3D12Device> device;
-    ffxFunctions api{};
-    Microsoft::WRL::ComPtr<ID3D12RootSignature> reactive_root;
-    Microsoft::WRL::ComPtr<ID3D12PipelineState> reactive_pipeline;
-    std::array<Microsoft::WRL::ComPtr<ID3D12DescriptorHeap>,3> reactive_heaps;
-    bool PrepareReactive(uint32_t slot) {
-        if (!reactive_pipeline) {
+struct FSRUpscaler::Impl {
+    HMODULE DLL = nullptr;
+    Microsoft::WRL::ComPtr<ID3D12Device> Device;
+    ffxFunctions API{};
+    Microsoft::WRL::ComPtr<ID3D12RootSignature> ReactiveRoot;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> ReactivePipeline;
+    std::array<Microsoft::WRL::ComPtr<ID3D12DescriptorHeap>,3> ReactiveHeaps;
+    bool prepareReactive(uint32_t slot) {
+        if (!ReactivePipeline) {
             static constexpr char shader[] = R"(
 Texture2D<float4> opaque : register(t0);
 Texture2D<float4> transparent : register(t1);
@@ -33,7 +33,7 @@ cbuffer Params : register(b0) { uint2 size; };
             Microsoft::WRL::ComPtr<ID3DBlob> code, error, signature;
             auto hr=D3DCompile(shader,sizeof(shader)-1,"reactive mask",nullptr,nullptr,"main","cs_5_0",
                                D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&code,&error);
-            if(FAILED(hr)) return Fail("Reactive shader",hr);
+            if(FAILED(hr)) return fail("Reactive shader",hr);
             D3D12_DESCRIPTOR_RANGE ranges[2]={{D3D12_DESCRIPTOR_RANGE_TYPE_SRV,2,0,0,0},
                                              {D3D12_DESCRIPTOR_RANGE_TYPE_UAV,1,0,0,0}};
             D3D12_ROOT_PARAMETER params[3]{};
@@ -41,187 +41,187 @@ cbuffer Params : register(b0) { uint2 size; };
             for(unsigned i=0;i<2;++i){params[i+1].ParameterType=D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;params[i+1].DescriptorTable={1,&ranges[i]};}
             D3D12_ROOT_SIGNATURE_DESC root{};root.NumParameters=3;root.pParameters=params;
             hr=D3D12SerializeRootSignature(&root,D3D_ROOT_SIGNATURE_VERSION_1,&signature,&error);
-            if(FAILED(hr)) return Fail("Reactive signature",hr);
-            hr=device->CreateRootSignature(0,signature->GetBufferPointer(),signature->GetBufferSize(),IID_PPV_ARGS(&reactive_root));
-            if(FAILED(hr)) return Fail("Reactive root",hr);
-            D3D12_COMPUTE_PIPELINE_STATE_DESC pipeline{};pipeline.pRootSignature=reactive_root.Get();
+            if(FAILED(hr)) return fail("Reactive signature",hr);
+            hr=Device->CreateRootSignature(0,signature->GetBufferPointer(),signature->GetBufferSize(),IID_PPV_ARGS(&ReactiveRoot));
+            if(FAILED(hr)) return fail("Reactive root",hr);
+            D3D12_COMPUTE_PIPELINE_STATE_DESC pipeline{};pipeline.pRootSignature=ReactiveRoot.Get();
             pipeline.CS={code->GetBufferPointer(),code->GetBufferSize()};
-            hr=device->CreateComputePipelineState(&pipeline,IID_PPV_ARGS(&reactive_pipeline));
-            if(FAILED(hr)) return Fail("Reactive pipeline",hr);
+            hr=Device->CreateComputePipelineState(&pipeline,IID_PPV_ARGS(&ReactivePipeline));
+            if(FAILED(hr)) return fail("Reactive pipeline",hr);
         }
-        if(!reactive_heaps[slot]) {
+        if(!ReactiveHeaps[slot]) {
             D3D12_DESCRIPTOR_HEAP_DESC heap{};heap.Type=D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
             heap.NumDescriptors=3;heap.Flags=D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-            auto hr=device->CreateDescriptorHeap(&heap,IID_PPV_ARGS(&reactive_heaps[slot]));
-            if(FAILED(hr)) return Fail("Reactive descriptors",hr);
+            auto hr=Device->CreateDescriptorHeap(&heap,IID_PPV_ARGS(&ReactiveHeaps[slot]));
+            if(FAILED(hr)) return fail("Reactive descriptors",hr);
         }
         return true;
     }
-    ffxContext context = nullptr;
-    std::vector<FsrVersion> versions;
-    std::string error;
-    uint32_t width = 0, height = 0, output_width = 0, output_height = 0;
-    bool first = true;
-    bool Fail(const char* operation, uint32_t code) {
-        error = std::string(operation) + " failed (" + std::to_string(code) + ")";
+    ffxContext Context = nullptr;
+    std::vector<FSRVersion> Versions;
+    std::string Error;
+    uint32_t Width = 0, Height = 0, OutputWidth = 0, OutputHeight = 0;
+    bool First = true;
+    bool fail(const char* operation, uint32_t code) {
+        Error = std::string(operation) + " failed (" + std::to_string(code) + ")";
         return false;
     }
-    void Reset() {
-        if (context) api.DestroyContext(&context, nullptr);
-        context = nullptr;
-        first = true;
+    void reset() {
+        if (Context) API.DestroyContext(&Context, nullptr);
+        Context = nullptr;
+        First = true;
     }
-    ~Impl() { Reset(); if (dll) FreeLibrary(dll); }
+    ~Impl() { reset(); if (DLL) FreeLibrary(DLL); }
 };
-FsrUpscaler::FsrUpscaler() : impl_(std::make_unique<Impl>()) {}
-FsrUpscaler::~FsrUpscaler() = default;
-const std::vector<FsrVersion>& FsrUpscaler::Versions() const { return impl_->versions; }
-const std::string& FsrUpscaler::Error() const { return impl_->error; }
-void FsrUpscaler::ResetContext() { impl_->Reset(); }
-bool FsrUpscaler::Load(ID3D12Device* device, const wchar_t* path) {
-    auto& p = *impl_;
-    if (p.dll || !device || !path || !*path) return p.Fail("FSR load arguments", ERROR_INVALID_PARAMETER);
-    p.dll = LoadLibraryExW(path, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-    if (!p.dll) return p.Fail("FSR DLL load", GetLastError());
-    ffxLoadFunctions(&p.api, p.dll);
-    if (!p.api.Query || !p.api.CreateContext || !p.api.DestroyContext || !p.api.Dispatch)
-        return p.Fail("FSR entry points", ERROR_PROC_NOT_FOUND);
-    p.device = device;
+FSRUpscaler::FSRUpscaler() : m_Impl(std::make_unique<Impl>()) {}
+FSRUpscaler::~FSRUpscaler() = default;
+const std::vector<FSRVersion>& FSRUpscaler::versions() const { return m_Impl->Versions; }
+const std::string& FSRUpscaler::error() const { return m_Impl->Error; }
+void FSRUpscaler::resetContext() { m_Impl->reset(); }
+bool FSRUpscaler::load(ID3D12Device* device, const wchar_t* path) {
+    auto& p = *m_Impl;
+    if (p.DLL || !device || !path || !*path) return p.fail("FSR load arguments", ERROR_INVALID_PARAMETER);
+    p.DLL = LoadLibraryExW(path, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (!p.DLL) return p.fail("FSR DLL load", GetLastError());
+    ffxLoadFunctions(&p.API, p.DLL);
+    if (!p.API.Query || !p.API.CreateContext || !p.API.DestroyContext || !p.API.Dispatch)
+        return p.fail("FSR entry points", ERROR_PROC_NOT_FOUND);
+    p.Device = device;
     ffxQueryDescGetVersions query{};
     query.header.type = FFX_API_QUERY_DESC_TYPE_GET_VERSIONS;
     query.createDescType = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE;
     query.device = device;
     uint64_t count = 0;
     query.outputCount = &count;
-    auto rc = p.api.Query(nullptr, &query.header);
-    if (rc || !count || count > 128) return p.Fail("FSR version query", uint32_t(rc));
+    auto rc = p.API.Query(nullptr, &query.header);
+    if (rc || !count || count > 128) return p.fail("FSR version query", uint32_t(rc));
     std::vector<uint64_t> ids(count);
     std::vector<const char*> names(count);
     query.versionIds = ids.data(); query.versionNames = names.data();
-    rc = p.api.Query(nullptr, &query.header);
-    if (rc || count > ids.size()) return p.Fail("FSR version enumeration", uint32_t(rc));
-    for (size_t i = 0; i < count; ++i) p.versions.push_back({ids[i], names[i] ? names[i] : "unnamed"});
-    p.error.clear();
+    rc = p.API.Query(nullptr, &query.header);
+    if (rc || count > ids.size()) return p.fail("FSR version enumeration", uint32_t(rc));
+    for (size_t i = 0; i < count; ++i) p.Versions.push_back({ids[i], names[i] ? names[i] : "unnamed"});
+    p.Error.clear();
     return true;
 }
-bool FsrUpscaler::Configure(uint64_t version, uint32_t width, uint32_t height,
+bool FSRUpscaler::configure(uint64_t version, uint32_t width, uint32_t height,
                            uint32_t output_width, uint32_t output_height) {
-    auto& p = *impl_;
+    auto& p = *m_Impl;
     if (!width || !height || width > output_width || height > output_height ||
-        std::none_of(p.versions.begin(), p.versions.end(), [&](const auto& v) { return v.id == version; }))
-        return p.Fail("FSR context arguments", ERROR_INVALID_PARAMETER);
-    p.Reset();
+        std::none_of(p.Versions.begin(), p.Versions.end(), [&](const auto& v) { return v.ID == version; }))
+        return p.fail("FSR context arguments", ERROR_INVALID_PARAMETER);
+    p.reset();
     ffxCreateBackendDX12Desc backend{};
-    backend.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12; backend.device = p.device.Get();
+    backend.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12; backend.device = p.Device.Get();
     ffxOverrideVersion provider{};
     provider.header.type = FFX_API_DESC_TYPE_OVERRIDE_VERSION; provider.header.pNext = &backend.header; provider.versionId = version;
     ffxCreateContextDescUpscale create{};
     create.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE; create.header.pNext = &provider.header;
     create.maxRenderSize = {width, height}; create.maxUpscaleSize = {output_width, output_height};
-    auto rc = p.api.CreateContext(&p.context, &create.header, nullptr);
-    if (rc || !p.context) { p.Reset(); return p.Fail("FSR context creation", uint32_t(rc)); }
-    p.width = width; p.height = height; p.output_width = output_width; p.output_height = output_height;
-    p.error.clear();
+    auto rc = p.API.CreateContext(&p.Context, &create.header, nullptr);
+    if (rc || !p.Context) { p.reset(); return p.fail("FSR context creation", uint32_t(rc)); }
+    p.Width = width; p.Height = height; p.OutputWidth = output_width; p.OutputHeight = output_height;
+    p.Error.clear();
     return true;
 }
-bool FsrUpscaler::Jitter(uint64_t frame, FsrJitter& offset) {
-    auto& p = *impl_;
+bool FSRUpscaler::jitter(uint64_t frame, FSRJitter& offset) {
+    auto& p = *m_Impl;
     offset = {};
-    if (!p.context) return p.Fail("FSR jitter context", ERROR_INVALID_PARAMETER);
+    if (!p.Context) return p.fail("FSR jitter context", ERROR_INVALID_PARAMETER);
     int32_t phases = 0;
     ffxQueryDescUpscaleGetJitterPhaseCount phase{};
     phase.header.type = FFX_API_QUERY_DESC_TYPE_UPSCALE_GETJITTERPHASECOUNT;
-    phase.renderWidth = p.width; phase.displayWidth = p.output_width; phase.pOutPhaseCount = &phases;
-    auto rc = p.api.Query(&p.context, &phase.header);
-    if (rc || phases <= 0 || phases > 65536) return p.Fail("FSR jitter phases", uint32_t(rc));
-    FsrJitter result;
+    phase.renderWidth = p.Width; phase.displayWidth = p.OutputWidth; phase.pOutPhaseCount = &phases;
+    auto rc = p.API.Query(&p.Context, &phase.header);
+    if (rc || phases <= 0 || phases > 65536) return p.fail("FSR jitter phases", uint32_t(rc));
+    FSRJitter result;
     ffxQueryDescUpscaleGetJitterOffset jitter{};
     jitter.header.type = FFX_API_QUERY_DESC_TYPE_UPSCALE_GETJITTEROFFSET;
     jitter.index = int32_t(frame % uint64_t(phases)); jitter.phaseCount = phases;
-    jitter.pOutX = &result.x; jitter.pOutY = &result.y;
-    rc = p.api.Query(&p.context, &jitter.header);
-    if (rc || !std::isfinite(result.x) || !std::isfinite(result.y) ||
-        std::abs(result.x) > .5f || std::abs(result.y) > .5f) return p.Fail("FSR jitter offset", uint32_t(rc));
-    result.phases = uint32_t(phases); offset = result; p.error.clear();
+    jitter.pOutX = &result.X; jitter.pOutY = &result.Y;
+    rc = p.API.Query(&p.Context, &jitter.header);
+    if (rc || !std::isfinite(result.X) || !std::isfinite(result.Y) ||
+        std::abs(result.X) > .5f || std::abs(result.Y) > .5f) return p.fail("FSR jitter offset", uint32_t(rc));
+    result.Phases = uint32_t(phases); offset = result; p.Error.clear();
     return true;
 }
 
-bool FsrUpscaler::GenerateReactive(ID3D12GraphicsCommandList* commands, ID3D12Resource* opaque,
+bool FSRUpscaler::generateReactive(ID3D12GraphicsCommandList* commands, ID3D12Resource* opaque,
                                    ID3D12Resource* transparent, ID3D12Resource* output,
                                    uint32_t width, uint32_t height, uint32_t slot) {
-    auto& p = *impl_;
+    auto& p = *m_Impl;
     auto fits = [=](ID3D12Resource* resource) {
         if (!resource) return false;
         auto d = resource->GetDesc();
         return d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && d.Width >= width && d.Height >= height &&
                d.DepthOrArraySize == 1 && d.SampleDesc.Count == 1;
     };
-    if (!commands || !p.device || slot >= p.reactive_heaps.size() || !width || !height ||
+    if (!commands || !p.Device || slot >= p.ReactiveHeaps.size() || !width || !height ||
         !fits(opaque) || !fits(transparent) || !fits(output) || output == opaque || output == transparent ||
         output->GetDesc().Format != DXGI_FORMAT_R8_UNORM ||
         !(output->GetDesc().Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS))
-        return p.Fail("FSR reactive resources", ERROR_INVALID_PARAMETER);
-    if(!p.PrepareReactive(slot)) return false;
-    auto* heap=p.reactive_heaps[slot].Get();
-    UINT stride=p.device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        return p.fail("FSR reactive resources", ERROR_INVALID_PARAMETER);
+    if(!p.prepareReactive(slot)) return false;
+    auto* heap=p.ReactiveHeaps[slot].Get();
+    UINT stride=p.Device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     auto cpu=heap->GetCPUDescriptorHandleForHeapStart();
     for(auto* resource:{opaque,transparent}) {
         D3D12_SHADER_RESOURCE_VIEW_DESC view{};view.Format=resource->GetDesc().Format;
         view.ViewDimension=D3D12_SRV_DIMENSION_TEXTURE2D;view.Texture2D.MipLevels=1;
         view.Shader4ComponentMapping=D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-        p.device->CreateShaderResourceView(resource,&view,cpu);cpu.ptr+=stride;
+        p.Device->CreateShaderResourceView(resource,&view,cpu);cpu.ptr+=stride;
     }
     D3D12_UNORDERED_ACCESS_VIEW_DESC view{};view.Format=DXGI_FORMAT_R8_UNORM;view.ViewDimension=D3D12_UAV_DIMENSION_TEXTURE2D;
-    p.device->CreateUnorderedAccessView(output,nullptr,&view,cpu);
-    commands->SetDescriptorHeaps(1,&heap);commands->SetComputeRootSignature(p.reactive_root.Get());
-    commands->SetPipelineState(p.reactive_pipeline.Get());
+    p.Device->CreateUnorderedAccessView(output,nullptr,&view,cpu);
+    commands->SetDescriptorHeaps(1,&heap);commands->SetComputeRootSignature(p.ReactiveRoot.Get());
+    commands->SetPipelineState(p.ReactivePipeline.Get());
     const uint32_t size[]={width,height};commands->SetComputeRoot32BitConstants(0,2,size,0);
     auto gpu=heap->GetGPUDescriptorHandleForHeapStart();commands->SetComputeRootDescriptorTable(1,gpu);
     gpu.ptr+=2*stride;commands->SetComputeRootDescriptorTable(2,gpu);
     commands->Dispatch((width+7)/8,(height+7)/8,1);
-    p.error.clear();
+    p.Error.clear();
     return true;
 }
 
-bool FsrUpscaler::Dispatch(ID3D12GraphicsCommandList* commands, const FsrFrame& f) {
-    auto& p = *impl_;
+bool FSRUpscaler::dispatch(ID3D12GraphicsCommandList* commands, const FSRFrame& f) {
+    auto& p = *m_Impl;
     auto fits = [](ID3D12Resource* resource, uint32_t width, uint32_t height) {
         if (!resource) return false;
         auto desc = resource->GetDesc();
         return desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && desc.Width >= width && desc.Height >= height &&
             desc.DepthOrArraySize == 1 && desc.SampleDesc.Count == 1;
     };
-    if (!commands || !p.context || !f.width || !f.height || f.width > p.width || f.height > p.height ||
-        f.output_width != p.output_width || f.output_height != p.output_height ||
-        !fits(f.color, f.width, f.height) || !fits(f.depth, f.width, f.height) || !fits(f.motion, f.width, f.height) ||
-        !fits(f.output, f.output_width, f.output_height) || f.output == f.color || f.output == f.depth || f.output == f.motion ||
-        !(f.output->GetDesc().Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) ||
-        (f.reactive && !fits(f.reactive, f.width, f.height)) || (f.composition && !fits(f.composition, f.width, f.height)))
-        return p.Fail("FSR dispatch resources", ERROR_INVALID_PARAMETER);
-    const float values[] = {f.jitter_x, f.jitter_y, f.motion_scale_x, f.motion_scale_y, f.milliseconds,
-        f.near_plane, f.far_plane, f.vertical_fov, f.meters_per_unit, f.exposure, f.sharpness};
+    if (!commands || !p.Context || !f.Width || !f.Height || f.Width > p.Width || f.Height > p.Height ||
+        f.OutputWidth != p.OutputWidth || f.OutputHeight != p.OutputHeight ||
+        !fits(f.Color, f.Width, f.Height) || !fits(f.Depth, f.Width, f.Height) || !fits(f.Motion, f.Width, f.Height) ||
+        !fits(f.Output, f.OutputWidth, f.OutputHeight) || f.Output == f.Color || f.Output == f.Depth || f.Output == f.Motion ||
+        !(f.Output->GetDesc().Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS) ||
+        (f.Reactive && !fits(f.Reactive, f.Width, f.Height)) || (f.Composition && !fits(f.Composition, f.Width, f.Height)))
+        return p.fail("FSR dispatch resources", ERROR_INVALID_PARAMETER);
+    const float values[] = {f.JitterX, f.JitterY, f.MotionScaleX, f.MotionScaleY, f.Milliseconds,
+        f.NearPlane, f.FarPlane, f.VerticalFOV, f.MetersPerUnit, f.Exposure, f.Sharpness};
     if (!std::all_of(std::begin(values), std::end(values), [](float v) { return std::isfinite(v); }) ||
-        f.milliseconds <= 0 || f.near_plane <= 0 || f.far_plane <= f.near_plane ||
-        f.vertical_fov <= 0 || f.vertical_fov >= 3.14159265f || f.meters_per_unit <= 0 || f.exposure <= 0)
-        return p.Fail("FSR camera data", ERROR_INVALID_PARAMETER);
+        f.Milliseconds <= 0 || f.NearPlane <= 0 || f.FarPlane <= f.NearPlane ||
+        f.VerticalFOV <= 0 || f.VerticalFOV >= 3.14159265f || f.MetersPerUnit <= 0 || f.Exposure <= 0)
+        return p.fail("FSR camera data", ERROR_INVALID_PARAMETER);
     ffxDispatchDescUpscale dispatch{};
     dispatch.header.type = FFX_API_DISPATCH_DESC_TYPE_UPSCALE;
     dispatch.commandList = commands;
-    dispatch.color = ffxApiGetResourceDX12(f.color); dispatch.depth = ffxApiGetResourceDX12(f.depth);
-    dispatch.motionVectors = ffxApiGetResourceDX12(f.motion);
-    dispatch.output = ffxApiGetResourceDX12(f.output, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
-    if (f.reactive) dispatch.reactive = ffxApiGetResourceDX12(f.reactive);
-    if (f.composition) dispatch.transparencyAndComposition = ffxApiGetResourceDX12(f.composition);
-    dispatch.sharpness = std::clamp(f.sharpness, 0.f, 1.f);
+    dispatch.color = ffxApiGetResourceDX12(f.Color); dispatch.depth = ffxApiGetResourceDX12(f.Depth);
+    dispatch.motionVectors = ffxApiGetResourceDX12(f.Motion);
+    dispatch.output = ffxApiGetResourceDX12(f.Output, FFX_API_RESOURCE_STATE_UNORDERED_ACCESS);
+    if (f.Reactive) dispatch.reactive = ffxApiGetResourceDX12(f.Reactive);
+    if (f.Composition) dispatch.transparencyAndComposition = ffxApiGetResourceDX12(f.Composition);
+    dispatch.sharpness = std::clamp(f.Sharpness, 0.f, 1.f);
     dispatch.enableSharpening = dispatch.sharpness > 0;
-    dispatch.renderSize = {f.width, f.height}; dispatch.upscaleSize = {f.output_width, f.output_height};
-    dispatch.jitterOffset = {f.jitter_x, f.jitter_y}; dispatch.motionVectorScale = {f.motion_scale_x, f.motion_scale_y};
-    dispatch.frameTimeDelta = f.milliseconds; dispatch.preExposure = f.exposure; dispatch.reset = p.first || f.reset;
-    dispatch.cameraNear = f.near_plane; dispatch.cameraFar = f.far_plane;
-    dispatch.cameraFovAngleVertical = f.vertical_fov; dispatch.viewSpaceToMetersFactor = f.meters_per_unit;
-    auto rc = p.api.Dispatch(&p.context, &dispatch.header);
-    if (rc) { p.first = true; return p.Fail("FSR dispatch", uint32_t(rc)); }
-    p.first = false; p.error.clear();
+    dispatch.renderSize = {f.Width, f.Height}; dispatch.upscaleSize = {f.OutputWidth, f.OutputHeight};
+    dispatch.jitterOffset = {f.JitterX, f.JitterY}; dispatch.motionVectorScale = {f.MotionScaleX, f.MotionScaleY};
+    dispatch.frameTimeDelta = f.Milliseconds; dispatch.preExposure = f.Exposure; dispatch.reset = p.First || f.Reset;
+    dispatch.cameraNear = f.NearPlane; dispatch.cameraFar = f.FarPlane;
+    dispatch.cameraFovAngleVertical = f.VerticalFOV; dispatch.viewSpaceToMetersFactor = f.MetersPerUnit;
+    auto rc = p.API.Dispatch(&p.Context, &dispatch.header);
+    if (rc) { p.First = true; return p.fail("FSR dispatch", uint32_t(rc)); }
+    p.First = false; p.Error.clear();
     return true;
 }
 }

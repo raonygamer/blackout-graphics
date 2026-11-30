@@ -1,4 +1,4 @@
-#include "Features.hpp"
+#include "RayTracing.hpp"
 #include <blackout/ModAPI.hpp>
 #include "d3d/providers/RayProvider.hpp"
 #include "ConvertVertices.h"
@@ -12,16 +12,16 @@
 namespace {
 const blackout::ModAPI* s_API;
 class RayPass final : public gpu::RayPass {
-    gpu::DxrEffects m_Effects;
+    gpu::DXREffects m_Effects;
 public:
     explicit RayPass(ID3D12Device* device) {
-        m_Effects.Initialize(device, {kDxrConvertVertices, sizeof(kDxrConvertVertices)},
+        m_Effects.initialize(device, {kDxrConvertVertices, sizeof(kDxrConvertVertices)},
             {kDxrTraceEffects, sizeof(kDxrTraceEffects)}, {kDxrCompositeEffects, sizeof(kDxrCompositeEffects)},
             {kDxrResolveVolume, sizeof(kDxrResolveVolume)}, {kDxrTraceVolume, sizeof(kDxrTraceVolume)});
     }
-    bool available() const override { return m_Effects.Available(); }
-    ID3D12Resource* render(ID3D12GraphicsCommandList* commands, const gpu::DxrFrame& frame) override {
-        return m_Effects.Render(commands, frame);
+    bool available() const override { return m_Effects.available(); }
+    ID3D12Resource* render(ID3D12GraphicsCommandList* commands, const gpu::DXRFrame& frame) override {
+        return m_Effects.render(commands, frame);
     }
 };
 const gpu::RayProvider s_Provider{[](ID3D12Device* device) -> gpu::RayPass* { return new RayPass(device); }};
@@ -34,7 +34,7 @@ void logx::Write(Level, const char* format, ...) {
     va_end(args);
     s_API->log(text);
 }
-bool RegisterRayTracing(const blackout::ModAPI* api, const char*) {
-    s_API = api;
-    return api->publishService("graphics.raytracing.1", &s_Provider);
+bool graphics::RayTracing::publish(const blackout::ModAPI& api, const char*) {
+    s_API = &api;
+    return api.publishService("graphics.raytracing.1", &s_Provider);
 }
