@@ -8,5 +8,6 @@
   "author": "rydev",
   "description": "Enhanced raster shaders, HD texture replacement, DXR effects and FSR upscaling.",
   "dependencies": [],
-  "defaultEnabled": true
+  "defaultEnabled": true,
+  "requiresRestart": true
 }
