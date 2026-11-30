@@ -22,6 +22,6 @@ bool RegisterRaster(const blackout::ModAPI* api, const char*) {
         return body;
     }();
     static const blackout::RasterShaders s_Shaders{s_ScreenEffects, s_RasterVolume, s_WindowSSR, s_WaterShader.c_str()};
-    return api->PublishService(api->Owner, blackout::RasterShaderService, &s_Shaders) &&
-           api->PublishService(api->Owner, "graphics.raster.1", &s_Policy);
+    return api->publishService(blackout::RasterShaderService, &s_Shaders) &&
+           api->publishService("graphics.raster.1", &s_Policy);
 }

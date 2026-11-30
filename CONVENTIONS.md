@@ -12,6 +12,8 @@ Use C++23 for Blackout and its native mods.
 | Non-public instance data | `m_` followed by PascalCase | `m_ModID` |
 | Static storage variables | `s_` followed by PascalCase | `s_ActiveHUD` |
 
+Expose callable SDK operations as camelCase member functions. Keep the underlying public ABI callback fields PascalCase. Call the member functions from mod and host code.
+
 Keep acronyms fully uppercase wherever they appear in identifiers and filenames. Examples include API, ABI, UUID, ID, HUD, GPU, DXR and FSR. Namespace names retain their lowercase spelling. Preserve externally specified spellings in third-party interfaces, serialized keys and generated code.
 
 ## Organization
@@ -21,3 +23,10 @@ Design around objects with clear responsibilities and ownership. Keep invariants
 Name C++ files after the principal type or responsibility using PascalCase and the extensions `.hpp` and `.cpp`. For example, a hook registry belongs in `src/mods/hooks/HookRegistry.hpp` and `HookRegistry.cpp`. Put declarations in the header and implementation in the source. Keep exported entry points small and delegate stateful work to the owning objects.
 
 Publish SDK headers under `<blackout/*.hpp>`, for example `<blackout/ModAPI.hpp>`.
+
+
+## Game memory layouts
+
+Model game state with named types. Put verified guest globals on their owning type, for example `Game::s_CurrentDifficulty`. Represent object fields with fixed-width members, guest pointers and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.
+
+Where original symbols are missing, use a descriptive name supported by observed behavior. Leave unknown regions as padding. Record the executable revision or evidence for inferred layouts, and check field offsets and structure sizes at compile time where known.

@@ -10,7 +10,7 @@
 #include <cstdio>
 
 namespace {
-const blackout::ModAPI* s_Api;
+const blackout::ModAPI* s_API;
 class RayPass final : public gpu::RayPass {
     gpu::DxrEffects m_Effects;
 public:
@@ -32,9 +32,9 @@ void logx::Write(Level, const char* format, ...) {
     va_start(args, format);
     std::vsnprintf(text, sizeof(text), format, args);
     va_end(args);
-    s_Api->Log(text);
+    s_API->log(text);
 }
 bool RegisterRayTracing(const blackout::ModAPI* api, const char*) {
-    s_Api = api;
-    return api->PublishService(api->Owner, "graphics.raytracing.1", &s_Provider);
+    s_API = api;
+    return api->publishService("graphics.raytracing.1", &s_Provider);
 }

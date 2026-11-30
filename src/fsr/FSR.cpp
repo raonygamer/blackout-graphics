@@ -5,5 +5,5 @@ namespace {
 constexpr gpu::FsrProvider s_Provider{[]() -> gpu::UpscalePass* { return new gpu::FsrUpscaler; }};
 }
 bool RegisterFSR(const blackout::ModAPI* api, const char*) {
-    return api->PublishService(api->Owner, "graphics.upscaling.1", &s_Provider);
+    return api->publishService("graphics.upscaling.1", &s_Provider);
 }

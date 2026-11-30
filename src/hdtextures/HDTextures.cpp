@@ -14,5 +14,5 @@ bool RegisterHDTextures(const blackout::ModAPI* api, const char* directory) {
     auto root = std::filesystem::u8path(directory).parent_path().parent_path();
     std::ifstream map(root / "textures/replacement/black-hd-reimagined.map");
     s_Map.Load(map);
-    return api->PublishService(api->Owner, "graphics.hdtextures.1", &s_Provider);
+    return api->publishService("graphics.hdtextures.1", &s_Provider);
 }
