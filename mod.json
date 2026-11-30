@@ -7,5 +7,6 @@
   "version": "1.0.0",
   "author": "BLACK-XBERecomp contributors",
   "description": "Enhanced raster shaders, HD texture replacement, DXR effects and FSR upscaling.",
-  "dependencies": []
+  "dependencies": [],
+  "defaultEnabled": true
 }
