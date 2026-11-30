@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 2,
+  "id": "blackout-graphics",
+  "uuid": "247c81b3-c7ef-488e-9c91-3a3220e5ac14",
+  "name": "Blackout Graphics",
+  "version": "1.0.0",
+  "author": "BLACK-XBERecomp contributors",
+  "description": "Enhanced raster shaders, HD texture replacement, DXR effects and FSR upscaling.",
+  "dependencies": []
+}
