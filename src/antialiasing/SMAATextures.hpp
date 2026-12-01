@@ -33,7 +33,7 @@
 namespace graphics
 {
 
-    inline constexpr uint8_t kSmaaArea[179200] = {
+    inline constexpr uint8_t SMAAArea[179200] = {
         0x00,
         0x00,
         0x00,
@@ -179236,7 +179236,7 @@ namespace graphics
         0x00,
     };
 
-    inline constexpr uint8_t kSmaaSearch[1024] = {
+    inline constexpr uint8_t SMAASearch[1024] = {
         0xfe,
         0xfe,
         0x00,

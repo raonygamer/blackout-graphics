@@ -6,11 +6,14 @@ Use C++23 for Blackout and its native mods.
 | --- | --- | --- |
 | Namespace | Lowercase letters, no separators within a name | `blackout` |
 | Class, struct, enum | PascalCase | `ModAPI`, `HUDRenderer` |
-| Free function, including exported functions and anonymous-namespace helpers | PascalCase | `BlackoutLoad`, `FindSymbol` |
+| Freestanding function with a plain, unqualified name declared directly in the global namespace | PascalCase | `::BlackoutLoad` |
+| Free function in a named or anonymous namespace, including helpers with internal linkage | camelCase | `blackout::registerGuestCallback`, `findSymbol` |
 | Member function, including static member functions | camelCase | `registerHook`, `getUUID` |
 | Public data member, including static members and function-pointer fields | PascalCase | `ImageSHA1`, `RegisterHook` |
 | Non-public instance data | `m_` followed by PascalCase | `m_ModID` |
 | Non-public static members and internal variables with static storage | `s_` followed by PascalCase | `s_ActiveHUD` |
+
+Reserve PascalCase function names for plain freestanding functions in the global namespace. Determine scope at the declaration, even when a call site uses an unqualified name. Constructors, destructors, operators and externally mandated entry point spellings retain their language or ABI names.
 
 Expose callable SDK operations as camelCase member functions. Keep the underlying public ABI callback fields PascalCase. Call the member functions from mod and host code.
 
@@ -27,7 +30,6 @@ Design around objects with clear responsibilities and ownership. Keep invariants
 Name C++ files after the principal type or responsibility using PascalCase and the extensions `.hpp` and `.cpp`. For example, a hook registry belongs in `src/mods/hooks/HookRegistry.hpp` and `HookRegistry.cpp`. Put declarations in the header and implementation in the source. Keep exported entry points small and delegate stateful work to the owning objects.
 
 Publish SDK headers under `<blackout/*.hpp>`, for example `<blackout/ModAPI.hpp>`.
-
 
 ## Game memory layouts
 

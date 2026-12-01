@@ -6,7 +6,7 @@
 namespace graphics
 {
 
-    inline constexpr char kSmaaHlsl[] = R"smaa(
+    inline constexpr char SMAAHLSL[] = R"smaa(
 /**
  * Copyright (C) 2013 Jorge Jimenez (jorge@iryoku.com)
  * Copyright (C) 2013 Jose I. Echevarria (joseignacioechevarria@gmail.com)

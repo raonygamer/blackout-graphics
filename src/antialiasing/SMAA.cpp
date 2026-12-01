@@ -70,10 +70,10 @@ float4 smaa_weights(SmaaWeightV i) : SV_Target { return SMAABlendingWeightCalcul
 float4 smaa_blend(SmaaBlendV i) : SV_Target { return SMAANeighborhoodBlendingPS(i.uv, i.o, tex0, tex1); }
 )";
 
-        static_assert(sizeof(kSmaaArea) == 160 * 560 * 2 && sizeof(kSmaaSearch) == 64 * 16);
+        static_assert(sizeof(SMAAArea) == 160 * 560 * 2 && sizeof(SMAASearch) == 64 * 16);
         constexpr blackout::FrameImage s_Images[]{
-            { DXGI_FORMAT_R8G8_UNORM, 160, 560, 320, kSmaaArea },
-            { DXGI_FORMAT_R8_UNORM, 64, 16, 64, kSmaaSearch }
+            { DXGI_FORMAT_R8G8_UNORM, 160, 560, 320, SMAAArea },
+            { DXGI_FORMAT_R8_UNORM, 64, 16, 64, SMAASearch }
         };
         using enum blackout::FrameSource;
         constexpr blackout::FramePass s_Stages[]{
@@ -83,7 +83,7 @@ float4 smaa_blend(SmaaBlendV i) : SV_Target { return SMAANeighborhoodBlendingPS(
         };
         std::atomic<bool> s_Enabled{};
         const blackout::ModAPI* s_API{};
-        void Store(bool enabled)
+        void store(bool enabled)
         {
             if (blackout::ServiceRef<blackout::Preferences> prefs(*s_API, blackout::PreferencesService); prefs)
                 prefs->write({ "smaa", blackout::PreferenceType::Boolean, enabled });
@@ -99,21 +99,21 @@ float4 smaa_blend(SmaaBlendV i) : SV_Target { return SMAANeighborhoodBlendingPS(
         blackout::Preference saved[]{ { "smaa", blackout::PreferenceType::Boolean, 0 } };
         prefs->read(saved);
         s_Enabled = saved[0].Value != 0;
-        static const std::string source = std::string(s_Config) + kSmaaHlsl + s_Passes;
-        static const blackout::FrameProgram program{ source.c_str(), s_Stages, std::size(s_Stages), s_Images, std::size(s_Images) };
-        static constexpr blackout::FrameEffect effect{ []
+        static const std::string s_Source = std::string(s_Config) + SMAAHLSL + s_Passes;
+        static const blackout::FrameProgram s_Program{ s_Source.c_str(), s_Stages, std::size(s_Stages), s_Images, std::size(s_Images) };
+        static constexpr blackout::FrameEffect s_Effect{ []
         {
-            return s_Enabled.load(std::memory_order_relaxed) ? &program : nullptr;
+            return s_Enabled.load(std::memory_order_relaxed) ? &s_Program : nullptr;
         } };
-        static constexpr blackout::SettingValues values{ [](int, int step, char* text, std::size_t size)
+        static constexpr blackout::SettingValues s_Values{ [](int, int step, char* text, std::size_t size)
         {
             if (step)
-                Store(!s_Enabled);
+                store(!s_Enabled);
             std::snprintf(text, size, "%s", s_Enabled ? "ON" : "OFF");
         }, []
         {
-            Store(false);
+            store(false);
         } };
-        return api.publishService(blackout::FrameEffectService, &effect) && api.publishService(ValuesService, &values);
+        return api.publishService(blackout::FrameEffectService, &s_Effect) && api.publishService(ValuesService, &s_Values);
     }
 }

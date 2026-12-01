@@ -16,7 +16,7 @@ namespace graphics
             { "msaa", blackout::PreferenceType::Integer, 0 },
             { "anisotropic_filtering", blackout::PreferenceType::Integer, 0 }
         };
-        unsigned Choose(std::span<const unsigned> choices, std::int64_t value, int step)
+        unsigned choose(std::span<const unsigned> choices, std::int64_t value, int step)
         {
             const auto clamped = static_cast<int>(std::clamp<std::int64_t>(value, choices.front(), choices.back()));
             auto i = std::ranges::min_element(choices, {}, [clamped](unsigned v)
@@ -45,7 +45,7 @@ namespace graphics
         auto level = storage.load(std::memory_order_relaxed);
         if (step)
         {
-            level = Choose(samples ? std::span<const unsigned>(s_SampleCounts) : std::span<const unsigned>(s_FilterLevels), level, step);
+            level = choose(samples ? std::span<const unsigned>(s_SampleCounts) : std::span<const unsigned>(s_FilterLevels), level, step);
             auto pref = s_Defaults[control];
             pref.Value = level;
             blackout::ServiceRef<blackout::Preferences> prefs(*s_API, blackout::PreferencesService);
@@ -75,13 +75,13 @@ namespace graphics
         s_API = &api;
         auto values = std::to_array(s_Defaults);
         prefs->read(values);
-        s_Samples = Choose(s_SampleCounts, values[0].Value, 0);
-        s_Filtering = Choose(s_FilterLevels, values[1].Value, 0);
-        static constexpr blackout::RasterSampling policy{ []
+        s_Samples = choose(s_SampleCounts, values[0].Value, 0);
+        s_Filtering = choose(s_FilterLevels, values[1].Value, 0);
+        static constexpr blackout::RasterSampling s_Policy{ []
         {
             return s_Samples.load(std::memory_order_relaxed);
         }, anisotropy };
-        static constexpr blackout::SettingValues controls{ value, reset };
-        return api.publishService(blackout::RasterSamplingService, &policy) && api.publishService(ValuesService, &controls);
+        static constexpr blackout::SettingValues s_Controls{ value, reset };
+        return api.publishService(blackout::RasterSamplingService, &s_Policy) && api.publishService(ValuesService, &s_Controls);
     }
 }

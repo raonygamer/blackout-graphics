@@ -16,7 +16,7 @@ namespace graphics
     {
         constexpr std::array s_Distances{ 1u, 2u, 4u, 8u, 12u, 16u };
         const blackout::ModAPI* s_API{};
-        void Persist(unsigned value)
+        void persist(unsigned value)
         {
             if (blackout::ServiceRef<blackout::Preferences> prefs(*s_API, blackout::PreferencesService); prefs)
                 prefs->write({ "draw_distance", blackout::PreferenceType::Integer, value });
@@ -61,12 +61,12 @@ namespace graphics
         constexpr std::array<unsigned, 4> capacity{ 4096, 0, 2048, 512 };
         // Draw storage is retained by the guest across scene resets. The restart-only
         // module reuses one allocation for the lifetime of the loaded image.
-        static blackout::GPointer<std::byte> storage;
-        if (!storage)
-            storage = blackout::GAllocator::allocate<std::byte>((4096 + 2048 + 512) * (sizeof(DrawRecord) + sizeof(SortRecord)));
-        if (!storage)
+        static blackout::GPointer<std::byte> s_Storage;
+        if (!s_Storage)
+            s_Storage = blackout::GAllocator::allocate<std::byte>((4096 + 2048 + 512) * (sizeof(DrawRecord) + sizeof(SortRecord)));
+        if (!s_Storage)
             return true;
-        auto cursor = storage;
+        auto cursor = s_Storage;
         for (std::size_t i = 0; i < capacity.size(); ++i)
         {
             if (!capacity[i])
@@ -83,7 +83,7 @@ namespace graphics
     }
     bool Visibility::publish(const blackout::ModAPI& api)
     {
-        if (!blackout::BindGuestMemory(api))
+        if (!blackout::bindGuestMemory(api))
             return false;
         blackout::ServiceRef<blackout::Preferences> prefs(api, blackout::PreferencesService);
         if (!prefs)
@@ -101,7 +101,7 @@ namespace graphics
             const char* Name;
             blackout::GuestProbe Probe;
         };
-        static constexpr Site sites[]{
+        static constexpr Site s_Sites[]{
             { "DistanceShorter", { [](X86Context& cpu)
         {
             cpu.xmm[0].f[0] /= s_Reach.load();
@@ -133,10 +133,10 @@ namespace graphics
             { "GroundCoverFull", { groundCover } },
             { "DrawListRoom", { drawLists } }
         };
-        for (const auto& site : sites)
+        for (const auto& site : s_Sites)
             if (!site.Probe.publish(api, site.Name))
                 return false;
-        static constexpr blackout::SettingValues values{ [](int, int step, char* text, std::size_t size)
+        static constexpr blackout::SettingValues s_Values{ [](int, int step, char* text, std::size_t size)
         {
             auto reach = s_Reach.load();
             if (step)
@@ -144,7 +144,7 @@ namespace graphics
                 const auto index = std::ranges::find(s_Distances, reach) - s_Distances.begin();
                 const auto count = int(s_Distances.size());
                 s_Reach = reach = s_Distances[(index + count + step % count) % count];
-                Persist(reach);
+                persist(reach);
             }
             if (reach == 1)
                 std::snprintf(text, size, "GAME DEFAULT");
@@ -153,8 +153,8 @@ namespace graphics
         }, []
         {
             s_Reach = 1;
-            Persist(1);
+            persist(1);
         } };
-        return api.publishService(ValuesService, &values);
+        return api.publishService(ValuesService, &s_Values);
     }
 }

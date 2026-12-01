@@ -1,7 +1,6 @@
 # Blackout Graphics
 
-MSAA, SMAA, anisotropic filtering, draw distance and reload blur.
-
+This optional module adds the Graphics page to Options. MSAA controls scene sample count, SMAA smooths edges in the finished frame, and texture filtering controls sampling on surfaces viewed at an angle. Draw distance and reload blur apply during gameplay. The baseline renderer runs independently of this package.
 
 ## Building the package
 
