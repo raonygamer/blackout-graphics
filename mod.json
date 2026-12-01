@@ -1,13 +1,22 @@
 {
-  "schemaVersion": 1,
-  "apiVersion": 2,
+  "schema_version": 1,
+  "api_version": 2,
   "id": "blackout-graphics",
   "uuid": "247c81b3-c7ef-488e-9c91-3a3220e5ac14",
   "name": "Blackout Graphics",
-  "version": "1.1.0",
+  "version": "1.2.1",
   "author": "rydev",
-  "description": "Enhanced raster shaders, HD texture replacement, DXR effects and FSR upscaling.",
-  "dependencies": [],
-  "defaultEnabled": true,
-  "requiresRestart": true
+  "description": "Anti-aliasing, texture filtering, draw distance and reload blur.",
+  "dependencies": [
+    {
+      "id": "blackout-ui",
+      "version": "^1.8.0"
+    },
+    {
+      "id": "blackout-i18n",
+      "version": "^1.0.1"
+    }
+  ],
+  "default_enabled": true,
+  "requires_restart": true
 }

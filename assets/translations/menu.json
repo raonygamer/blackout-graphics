@@ -1,0 +1,36 @@
+{
+  "keys": {
+    "blackout-graphics/anisotropic_filtering": "ANISOTROPIC FILTERING",
+    "blackout-graphics/draw_distance": "DRAW DISTANCE",
+    "blackout-graphics/graphics": "GRAPHICS",
+    "blackout-graphics/msaa": "MSAA",
+    "blackout-graphics/reload_blur": "RELOAD BLUR",
+    "blackout-graphics/smaa": "SMAA"
+  },
+  "translations": {
+    "fr": {
+      "blackout-graphics/anisotropic_filtering": "Filtrage anisotropique",
+      "blackout-graphics/draw_distance": "Distance d'affichage",
+      "blackout-graphics/graphics": "Graphismes",
+      "blackout-graphics/reload_blur": "Flou au rechargement"
+    },
+    "de": {
+      "blackout-graphics/anisotropic_filtering": "Anisotropische Filterung",
+      "blackout-graphics/draw_distance": "Sichtweite",
+      "blackout-graphics/graphics": "Grafik",
+      "blackout-graphics/reload_blur": "Nachlade-Unschärfe"
+    },
+    "it": {
+      "blackout-graphics/anisotropic_filtering": "Filtro anisotropico",
+      "blackout-graphics/draw_distance": "Distanza visiva",
+      "blackout-graphics/graphics": "Grafica",
+      "blackout-graphics/reload_blur": "Sfocatura in ricarica"
+    },
+    "es": {
+      "blackout-graphics/anisotropic_filtering": "Filtro anisotrópico",
+      "blackout-graphics/draw_distance": "Distancia de dibujado",
+      "blackout-graphics/graphics": "Gráficos",
+      "blackout-graphics/reload_blur": "Desenfoque al recargar"
+    }
+  }
+}

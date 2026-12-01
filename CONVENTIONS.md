@@ -16,6 +16,10 @@ Expose callable SDK operations as camelCase member functions. Keep the underlyin
 
 Keep acronyms fully uppercase wherever they appear in identifiers and filenames. Examples include API, ABI, UUID, ID, HUD, GPU, DXR and FSR. Namespace names retain their lowercase spelling. Preserve externally specified spellings in third-party interfaces, serialized keys and generated code.
 
+## JSON
+
+Use lowercase `snake_case` for project-defined JSON property names, including acronyms. For example, use `always_active` and `image_sha1`. Preserve published field names when reading existing schemas and follow the required spelling in third-party schemas.
+
 ## Organization
 
 Design around objects with clear responsibilities and ownership. Keep invariants, resource lifetimes and cleanup with the class that owns the state. Group related types in feature subfolders. Split independently changing responsibilities such as manifest parsing, dependency resolution, hook ownership and menu presentation into separate files.
@@ -30,3 +34,7 @@ Publish SDK headers under `<blackout/*.hpp>`, for example `<blackout/ModAPI.hpp>
 Model game state with named types. Put verified guest globals on their owning type, for example `Game::CurrentDifficulty` for a public field. Represent object fields with fixed-width members, guest pointers and explicit padding. Keep address calculations inside the layout or ABI adapter that owns them. Call sites should use the named field or accessor.
 
 Where original symbols are missing, use a descriptive name supported by observed behavior. Leave unknown regions as padding. Record the executable revision or evidence for inferred layouts, and check field offsets and structure sizes at compile time where known.
+
+## Formatting
+
+Format project C and C++ sources with clang-format 23.1.5 and the repository’s `.clang-format`. Run `bash tools/format.sh --write` to format the working tree and `bash tools/format.sh --check` to run the same check as CI.
